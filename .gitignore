@@ -4,3 +4,4 @@ dist/
 .env
 backups/
 app.log
+.kilo/
