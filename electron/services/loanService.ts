@@ -4,7 +4,7 @@ import { Loan, JewelleryItem, PaymentMode, LoanStatus, InterestMethod } from '..
 import { SettingService } from './settingService';
 import { ValuationService } from './valuationService';
 import { AuditService } from './auditService';
-import { AuthService } from './authService';
+import { AuthService, PERMISSIONS } from './authService';
 import { CategoryService } from './categoryService';
 import { MaterialTypeService } from './materialTypeService';
 import { InterestService } from './interestService';
@@ -451,5 +451,164 @@ export class LoanService {
       WHERE status IN ('ACTIVE', 'PARTIALLY_PAID')
         AND date(due_date, '+' || grace_period_days || ' days') < ?
     `).run(today);
+  }
+
+  /**
+   * Checks whether a loan is eligible for physical deletion
+   */
+  static checkLoanDeletionEligibility(loanId: string): {
+    eligible: boolean;
+    code: 'ELIGIBLE' | 'HAS_TRANSACTIONS' | 'CLOSED' | 'NOT_FOUND';
+    message?: string;
+    loan?: any;
+  } {
+    const db = getDb();
+    const loan = db.prepare(`
+      SELECT l.*, c.full_name as customer_name, c.phone as customer_phone
+      FROM loans l
+      INNER JOIN customers c ON l.customer_id = c.id
+      WHERE l.id = ?
+    `).get(loanId) as any;
+
+    if (!loan) {
+      return {
+        eligible: false,
+        code: 'NOT_FOUND',
+        message: 'Loan not found.',
+      };
+    }
+
+    if (loan.status === 'CLOSED') {
+      return {
+        eligible: false,
+        code: 'CLOSED',
+        message: 'Closed loans must retain their historical records, repayment history, ledger, and closure information and cannot be permanently deleted.',
+        loan,
+      };
+    }
+
+    const txRow = db.prepare('SELECT COUNT(*) as count FROM loan_transactions WHERE loan_id = ?').get(loanId) as { count: number };
+    const payRow = db.prepare('SELECT COUNT(*) as count FROM payments WHERE loan_id = ?').get(loanId) as { count: number };
+
+    if ((txRow && txRow.count > 0) || (payRow && payRow.count > 0)) {
+      return {
+        eligible: false,
+        code: 'HAS_TRANSACTIONS',
+        message: 'This loan has financial transaction history and cannot be permanently deleted. Use the authorized cancellation or correction workflow while preserving the original ledger and audit history.',
+        loan,
+      };
+    }
+
+    return {
+      eligible: true,
+      code: 'ELIGIBLE',
+      loan,
+    };
+  }
+
+  /**
+   * Deletes an eligible loan (draft or zero financial transactions) with mandatory audit reason
+   */
+  static deleteLoan(
+    loanId: string,
+    reason: string,
+    userId: string,
+    username: string,
+    userRole: string
+  ): { success: boolean; loanId: string } {
+    if (userRole !== 'OWNER') {
+      const perms = AuthService.getUserPermissions(userId, userRole as any);
+      if (!perms[PERMISSIONS.DELETE_LOAN]) {
+        throw new Error('Access Denied: Only Owner or authorized staff with DELETE_LOAN permission can delete loans.');
+      }
+    }
+
+    const cleanReason = (reason || '').trim();
+    if (!cleanReason) {
+      throw new Error('A mandatory reason is required to delete a loan record.');
+    }
+
+    const eligibility = this.checkLoanDeletionEligibility(loanId);
+    if (!eligibility.eligible) {
+      throw new Error(eligibility.message || 'Loan cannot be deleted.');
+    }
+
+    const loan = eligibility.loan;
+    const db = getDb();
+
+    const deleteTx = db.transaction(() => {
+      db.prepare('DELETE FROM loan_items WHERE loan_id = ?').run(loanId);
+      db.prepare('DELETE FROM loans WHERE id = ?').run(loanId);
+    });
+
+    deleteTx();
+
+    AuditService.log(
+      userId,
+      username,
+      'DELETE_LOAN',
+      'LOANS',
+      loanId,
+      {
+        id: loan.id,
+        customer_id: loan.customer_id,
+        customer_name: loan.customer_name,
+        principal_paise: loan.principal_paise,
+        loan_date: loan.loan_date,
+        status: loan.status,
+      },
+      undefined,
+      `Deleted loan ${loanId} (${loan.customer_name}): ${cleanReason}`
+    );
+
+    return { success: true, loanId };
+  }
+
+  /**
+   * Updates operational remarks for a loan with audit trail
+   */
+  static updateLoanRemarks(
+    loanId: string,
+    remarks: string,
+    userId: string,
+    username: string,
+    userRole: string
+  ): { success: boolean; loanId: string; remarks: string } {
+    if (userRole !== 'OWNER') {
+      const perms = AuthService.getUserPermissions(userId, userRole as any);
+      if (!perms[PERMISSIONS.EDIT_LOAN_REMARKS]) {
+        throw new Error('Access Denied: You do not have permission to edit loan remarks.');
+      }
+    }
+
+    const db = getDb();
+    const existingLoan = db.prepare(`
+      SELECT l.*, c.full_name as customer_name
+      FROM loans l
+      INNER JOIN customers c ON l.customer_id = c.id
+      WHERE l.id = ?
+    `).get(loanId) as any;
+
+    if (!existingLoan) {
+      throw new Error(`Loan with ID ${loanId} was not found.`);
+    }
+
+    const oldRemarks = existingLoan.remarks || '';
+    const newRemarks = (remarks ?? '').trim();
+
+    db.prepare('UPDATE loans SET remarks = ? WHERE id = ?').run(newRemarks || null, loanId);
+
+    AuditService.log(
+      userId,
+      username,
+      'UPDATE_LOAN_REMARKS',
+      'LOANS',
+      loanId,
+      { remarks: oldRemarks || null },
+      { remarks: newRemarks || null },
+      `Updated remarks for loan ${loanId} (${existingLoan.customer_name})`
+    );
+
+    return { success: true, loanId, remarks: newRemarks };
   }
 }

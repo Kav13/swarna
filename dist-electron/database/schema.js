@@ -110,7 +110,9 @@ CREATE TABLE IF NOT EXISTS loans (
 CREATE INDEX IF NOT EXISTS idx_loans_customer ON loans(customer_id);
 CREATE INDEX IF NOT EXISTS idx_loans_status ON loans(status);
 CREATE INDEX IF NOT EXISTS idx_loans_due_date ON loans(due_date);
+CREATE INDEX IF NOT EXISTS idx_loans_loan_date ON loans(loan_date);
 CREATE INDEX IF NOT EXISTS idx_loans_created_at ON loans(created_at);
+
 
 -- Custom Article Categories Table (Reusable across loans)
 CREATE TABLE IF NOT EXISTS custom_categories (

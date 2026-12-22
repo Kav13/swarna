@@ -306,6 +306,13 @@ export const LoanDetailsView: React.FC<LoanDetailsViewProps> = ({
             </div>
           )}
 
+          {loan.remarks && (
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-800">
+              <span className="font-bold block text-slate-900 mb-1">Loan Remarks / Notes:</span>
+              <p className="whitespace-pre-wrap">{loan.remarks}</p>
+            </div>
+          )}
+
           {loan.status === 'CLOSED' && (
             <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-900 flex items-center justify-between">
               <div>

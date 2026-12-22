@@ -24,6 +24,8 @@ export const PERMISSIONS = {
   VIEW_AUDIT_LOGS: 'VIEW_AUDIT_LOGS',
   CREATE_BACKDATED_LOAN: 'CREATE_BACKDATED_LOAN',
   IMPORT_HISTORICAL_LOANS: 'IMPORT_HISTORICAL_LOANS',
+  DELETE_LOAN: 'DELETE_LOAN',
+  EDIT_LOAN_REMARKS: 'EDIT_LOAN_REMARKS',
 };
 
 export class AuthService {
@@ -313,8 +315,10 @@ export class AuthService {
     result[PERMISSIONS.CLOSE_LOAN] = true;
     result[PERMISSIONS.VIEW_LEDGER] = true;
     result[PERMISSIONS.VIEW_REPORTS] = true;
+    result[PERMISSIONS.EDIT_LOAN_REMARKS] = true;
 
     // Disallowed for executive by default:
+    result[PERMISSIONS.DELETE_LOAN] = false;
     result[PERMISSIONS.VIEW_FULL_AADHAAR] = false;
     result[PERMISSIONS.OVERRIDE_LTV] = false;
     result[PERMISSIONS.REVERSE_TRANSACTION] = false;

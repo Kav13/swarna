@@ -236,6 +236,10 @@ export const App: React.FC = () => {
                 setActiveTab('loan-details');
               }}
               onNewLoan={() => setActiveTab('new-loan')}
+              onRecordPayment={(id) => {
+                setRepaymentTargetLoanId(id);
+                setRepaymentModalOpen(true);
+              }}
             />
           )}
 

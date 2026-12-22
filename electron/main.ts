@@ -194,6 +194,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle('loans:getLoanById', (_, id) => LoanService.getLoanById(id));
   ipcMain.handle('loans:getLoans', (_, filters) => LoanService.getLoans(filters));
   ipcMain.handle('loans:refreshOverdueStatuses', () => LoanService.refreshOverdueStatuses());
+  ipcMain.handle('loans:checkLoanDeletionEligibility', (_, loanId) =>
+    LoanService.checkLoanDeletionEligibility(loanId)
+  );
+  ipcMain.handle('loans:deleteLoan', (_, loanId, reason) => {
+    const { userId, username, role } = getContext();
+    return LoanService.deleteLoan(loanId, reason, userId, username, role);
+  });
+  ipcMain.handle('loans:updateLoanRemarks', (_, loanId, remarks) => {
+    const { userId, username, role } = getContext();
+    return LoanService.updateLoanRemarks(loanId, remarks, userId, username, role);
+  });
 
   // Payment handlers
   ipcMain.handle('payments:previewAllocation', (_, loanId, amountPaise, asOfDate) =>
@@ -220,8 +231,91 @@ function registerIpcHandlers(): void {
   });
 
   // Report handlers
-  ipcMain.handle('reports:getDashboardStats', () => ReportService.getDashboardStats());
-  ipcMain.handle('reports:exportReportToCSV', (_, type) => ReportService.exportReportToCSV(type));
+  ipcMain.handle('reports:getDashboardStats', (_, filter) => ReportService.getDashboardStats(filter));
+  ipcMain.handle('reports:getReportData', (_, type, filter) => {
+    const { username } = getContext();
+    return ReportService.getReportData(type, filter, { generatedBy: username });
+  });
+  ipcMain.handle('reports:exportReportToCSV', (_, type, filter) => {
+    const { username } = getContext();
+    return ReportService.exportReportToCSV(type, filter, { generatedBy: username });
+  });
+  ipcMain.handle('reports:exportReportToPDF', async (_, type, filter) => {
+    if (!mainWindow) return null;
+    const { username } = getContext();
+    const settings = SettingService.getSettings();
+    const htmlContent = ReportService.generateReportHTML(type, filter, {
+      generatedBy: username,
+      businessSettings: settings,
+    });
+    const defaultFilename = `${(type || 'report').toLowerCase()}_report_${Date.now()}.pdf`;
+
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save Report as PDF',
+      defaultPath: defaultFilename,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+
+    if (res.canceled || !res.filePath) {
+      return null;
+    }
+
+    const pdfWindow = new BrowserWindow({
+      show: false,
+      width: 1200,
+      height: 900,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
+    });
+
+    const tempHtmlPath = path.join(
+      app.getPath('temp'),
+      `report_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.html`
+    );
+    fs.writeFileSync(tempHtmlPath, htmlContent, 'utf8');
+
+    try {
+      await pdfWindow.loadFile(tempHtmlPath);
+      await pdfWindow.webContents.executeJavaScript(
+        'document.fonts ? document.fonts.ready : Promise.resolve()'
+      );
+      await new Promise((resolve) => setTimeout(resolve, 400));
+
+      const pdfBuffer = await pdfWindow.webContents.printToPDF({
+        printBackground: true,
+        pageSize: 'A4',
+        landscape: true,
+        preferCSSPageSize: true,
+        margins: {
+          marginType: 'none',
+        },
+      });
+
+      if (!pdfBuffer || pdfBuffer.length === 0) {
+        throw new Error('Generated PDF is empty (0 bytes).');
+      }
+
+      fs.writeFileSync(res.filePath, pdfBuffer);
+
+      return {
+        success: true,
+        filePath: res.filePath,
+        fileSizeBytes: pdfBuffer.length,
+      };
+    } finally {
+      if (!pdfWindow.isDestroyed()) {
+        pdfWindow.destroy();
+      }
+      try {
+        if (fs.existsSync(tempHtmlPath)) {
+          fs.unlinkSync(tempHtmlPath);
+        }
+      } catch {}
+    }
+  });
 
   // Settings handlers
   ipcMain.handle('settings:getSettings', () => SettingService.getSettings());

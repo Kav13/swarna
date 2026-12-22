@@ -60,6 +60,12 @@ export const electronApi = {
     getLoanById: (id: string) => ipcRenderer.invoke('loans:getLoanById', id),
     getLoans: (filters: any) => ipcRenderer.invoke('loans:getLoans', filters),
     refreshOverdueStatuses: () => ipcRenderer.invoke('loans:refreshOverdueStatuses'),
+    checkLoanDeletionEligibility: (loanId: string) =>
+      ipcRenderer.invoke('loans:checkLoanDeletionEligibility', loanId),
+    deleteLoan: (loanId: string, reason: string) =>
+      ipcRenderer.invoke('loans:deleteLoan', loanId, reason),
+    updateLoanRemarks: (loanId: string, remarks: string) =>
+      ipcRenderer.invoke('loans:updateLoanRemarks', loanId, remarks),
   },
   payments: {
     previewAllocation: (loanId: string, amountPaise: number, asOfDate?: string) =>
@@ -77,8 +83,10 @@ export const electronApi = {
     commitDailyClosing: (dateStr: string) => ipcRenderer.invoke('dailyClosing:commitDailyClosing', dateStr),
   },
   reports: {
-    getDashboardStats: () => ipcRenderer.invoke('reports:getDashboardStats'),
-    exportReportToCSV: (type: string) => ipcRenderer.invoke('reports:exportReportToCSV', type),
+    getDashboardStats: (filter?: any) => ipcRenderer.invoke('reports:getDashboardStats', filter),
+    getReportData: (type: string, filter?: any) => ipcRenderer.invoke('reports:getReportData', type, filter),
+    exportReportToCSV: (type: string, filter?: any) => ipcRenderer.invoke('reports:exportReportToCSV', type, filter),
+    exportReportToPDF: (type: string, filter?: any) => ipcRenderer.invoke('reports:exportReportToPDF', type, filter),
   },
   settings: {
     getSettings: () => ipcRenderer.invoke('settings:getSettings'),

@@ -171,6 +171,15 @@ function registerIpcHandlers() {
     electron_1.ipcMain.handle('loans:getLoanById', (_, id) => loanService_1.LoanService.getLoanById(id));
     electron_1.ipcMain.handle('loans:getLoans', (_, filters) => loanService_1.LoanService.getLoans(filters));
     electron_1.ipcMain.handle('loans:refreshOverdueStatuses', () => loanService_1.LoanService.refreshOverdueStatuses());
+    electron_1.ipcMain.handle('loans:checkLoanDeletionEligibility', (_, loanId) => loanService_1.LoanService.checkLoanDeletionEligibility(loanId));
+    electron_1.ipcMain.handle('loans:deleteLoan', (_, loanId, reason) => {
+        const { userId, username, role } = getContext();
+        return loanService_1.LoanService.deleteLoan(loanId, reason, userId, username, role);
+    });
+    electron_1.ipcMain.handle('loans:updateLoanRemarks', (_, loanId, remarks) => {
+        const { userId, username, role } = getContext();
+        return loanService_1.LoanService.updateLoanRemarks(loanId, remarks, userId, username, role);
+    });
     // Payment handlers
     electron_1.ipcMain.handle('payments:previewAllocation', (_, loanId, amountPaise, asOfDate) => paymentService_1.PaymentService.previewAllocation(loanId, amountPaise, asOfDate));
     electron_1.ipcMain.handle('payments:recordPayment', (_, input) => {
@@ -191,8 +200,80 @@ function registerIpcHandlers() {
         return dailyClosingService_1.DailyClosingService.commitDailyClosing(dateStr, userId, username);
     });
     // Report handlers
-    electron_1.ipcMain.handle('reports:getDashboardStats', () => reportService_1.ReportService.getDashboardStats());
-    electron_1.ipcMain.handle('reports:exportReportToCSV', (_, type) => reportService_1.ReportService.exportReportToCSV(type));
+    electron_1.ipcMain.handle('reports:getDashboardStats', (_, filter) => reportService_1.ReportService.getDashboardStats(filter));
+    electron_1.ipcMain.handle('reports:getReportData', (_, type, filter) => {
+        const { username } = getContext();
+        return reportService_1.ReportService.getReportData(type, filter, { generatedBy: username });
+    });
+    electron_1.ipcMain.handle('reports:exportReportToCSV', (_, type, filter) => {
+        const { username } = getContext();
+        return reportService_1.ReportService.exportReportToCSV(type, filter, { generatedBy: username });
+    });
+    electron_1.ipcMain.handle('reports:exportReportToPDF', async (_, type, filter) => {
+        if (!mainWindow)
+            return null;
+        const { username } = getContext();
+        const settings = settingService_1.SettingService.getSettings();
+        const htmlContent = reportService_1.ReportService.generateReportHTML(type, filter, {
+            generatedBy: username,
+            businessSettings: settings,
+        });
+        const defaultFilename = `${(type || 'report').toLowerCase()}_report_${Date.now()}.pdf`;
+        const res = await electron_1.dialog.showSaveDialog(mainWindow, {
+            title: 'Save Report as PDF',
+            defaultPath: defaultFilename,
+            filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+        });
+        if (res.canceled || !res.filePath) {
+            return null;
+        }
+        const pdfWindow = new electron_1.BrowserWindow({
+            show: false,
+            width: 1200,
+            height: 900,
+            webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true,
+                sandbox: true,
+            },
+        });
+        const tempHtmlPath = path_1.default.join(electron_1.app.getPath('temp'), `report_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.html`);
+        fs_1.default.writeFileSync(tempHtmlPath, htmlContent, 'utf8');
+        try {
+            await pdfWindow.loadFile(tempHtmlPath);
+            await pdfWindow.webContents.executeJavaScript('document.fonts ? document.fonts.ready : Promise.resolve()');
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            const pdfBuffer = await pdfWindow.webContents.printToPDF({
+                printBackground: true,
+                pageSize: 'A4',
+                landscape: true,
+                preferCSSPageSize: true,
+                margins: {
+                    marginType: 'none',
+                },
+            });
+            if (!pdfBuffer || pdfBuffer.length === 0) {
+                throw new Error('Generated PDF is empty (0 bytes).');
+            }
+            fs_1.default.writeFileSync(res.filePath, pdfBuffer);
+            return {
+                success: true,
+                filePath: res.filePath,
+                fileSizeBytes: pdfBuffer.length,
+            };
+        }
+        finally {
+            if (!pdfWindow.isDestroyed()) {
+                pdfWindow.destroy();
+            }
+            try {
+                if (fs_1.default.existsSync(tempHtmlPath)) {
+                    fs_1.default.unlinkSync(tempHtmlPath);
+                }
+            }
+            catch { }
+        }
+    });
     // Settings handlers
     electron_1.ipcMain.handle('settings:getSettings', () => settingService_1.SettingService.getSettings());
     electron_1.ipcMain.handle('settings:updateSettings', (_, data) => {

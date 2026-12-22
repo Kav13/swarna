@@ -319,3 +319,56 @@ export interface CSVImportResult {
   preBackupPath?: string;
   errors?: CSVValidationError[];
 }
+
+export type DatePreset =
+  | 'TODAY'
+  | 'YESTERDAY'
+  | 'LAST_7_DAYS'
+  | 'LAST_30_DAYS'
+  | 'THIS_MONTH'
+  | 'PREVIOUS_MONTH'
+  | 'THIS_QUARTER'
+  | 'PREVIOUS_QUARTER'
+  | 'THIS_FINANCIAL_YEAR'
+  | 'PREVIOUS_FINANCIAL_YEAR'
+  | 'CUSTOM'
+  | 'ALL_TIME';
+
+export interface DateFilter {
+  preset?: DatePreset;
+  fromDate?: string; // YYYY-MM-DD
+  toDate?: string;   // YYYY-MM-DD
+}
+
+export type ReportType =
+  | 'LOANS'
+  | 'NEW_LOANS'
+  | 'CLOSED_LOANS'
+  | 'OVERDUE_LOANS'
+  | 'PAYMENTS'
+  | 'COLLATERAL'
+  | 'CUSTOMERS'
+  | 'FINANCIAL'
+  | 'AUDIT'
+  | 'DAILY_CLOSING';
+
+export interface ReportSummaryMetric {
+  label: string;
+  value: string | number;
+  highlight?: boolean;
+}
+
+export interface ReportDataResult {
+  reportType: ReportType;
+  title: string;
+  reportingPeriod: string;
+  fromDate?: string;
+  toDate?: string;
+  generatedAt: string;
+  generatedBy?: string;
+  summary: ReportSummaryMetric[];
+  headers: string[];
+  rows: (string | number)[][];
+  totalCount: number;
+}
+

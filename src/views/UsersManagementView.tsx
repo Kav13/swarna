@@ -495,6 +495,62 @@ export const UsersManagementView: React.FC = () => {
                   }
                 />
               </div>
+
+              {/* EDIT_LOAN_REMARKS Toggle */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-slate-900 flex items-center gap-2">
+                    <span>Edit Loan Remarks & Notes</span>
+                    {selectedUser?.permissions?.EDIT_LOAN_REMARKS && (
+                      <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] rounded font-semibold">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-500 text-[11px]">
+                    Allows this executive to add or update operational remarks and notes on loans in the directory.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="w-5 h-5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer mt-0.5"
+                  checked={Boolean(selectedUser?.permissions?.EDIT_LOAN_REMARKS)}
+                  onChange={() =>
+                    handleTogglePermission(
+                      'EDIT_LOAN_REMARKS',
+                      Boolean(selectedUser?.permissions?.EDIT_LOAN_REMARKS)
+                    )
+                  }
+                />
+              </div>
+
+              {/* DELETE_LOAN Toggle */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-slate-900 flex items-center gap-2">
+                    <span>Delete Draft / Eligible Loans</span>
+                    {selectedUser?.permissions?.DELETE_LOAN && (
+                      <span className="px-1.5 py-0.2 bg-red-100 text-red-800 text-[10px] rounded font-semibold">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-500 text-[11px]">
+                    Allows this executive to delete draft or erroneous loans that have zero financial transaction history.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="w-5 h-5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer mt-0.5"
+                  checked={Boolean(selectedUser?.permissions?.DELETE_LOAN)}
+                  onChange={() =>
+                    handleTogglePermission(
+                      'DELETE_LOAN',
+                      Boolean(selectedUser?.permissions?.DELETE_LOAN)
+                    )
+                  }
+                />
+              </div>
             </div>
           )}
 

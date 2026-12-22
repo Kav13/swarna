@@ -28,6 +28,8 @@ exports.PERMISSIONS = {
     VIEW_AUDIT_LOGS: 'VIEW_AUDIT_LOGS',
     CREATE_BACKDATED_LOAN: 'CREATE_BACKDATED_LOAN',
     IMPORT_HISTORICAL_LOANS: 'IMPORT_HISTORICAL_LOANS',
+    DELETE_LOAN: 'DELETE_LOAN',
+    EDIT_LOAN_REMARKS: 'EDIT_LOAN_REMARKS',
 };
 class AuthService {
     static currentUser = null;
@@ -234,7 +236,9 @@ class AuthService {
         result[exports.PERMISSIONS.CLOSE_LOAN] = true;
         result[exports.PERMISSIONS.VIEW_LEDGER] = true;
         result[exports.PERMISSIONS.VIEW_REPORTS] = true;
+        result[exports.PERMISSIONS.EDIT_LOAN_REMARKS] = true;
         // Disallowed for executive by default:
+        result[exports.PERMISSIONS.DELETE_LOAN] = false;
         result[exports.PERMISSIONS.VIEW_FULL_AADHAAR] = false;
         result[exports.PERMISSIONS.OVERRIDE_LTV] = false;
         result[exports.PERMISSIONS.REVERSE_TRANSACTION] = false;
